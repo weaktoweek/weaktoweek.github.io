@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Voice reader</title>
+<title>Book reader</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1f25);--ink:light-dark(#14262c,#eaf1f2);--mute:light-dark(#54676d,#a3b8bd);--line:light-dark(#ccd6d8,#2c464e);--panel:#0f4c5c;--on:#fff;--hot:#ffb59e;--mark:light-dark(#ffdccf,#7a3b29)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-.app{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);min-height:100vh}
+.app{min-height:100vh}.tune .app{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr)}body:not(.tune) aside{display:none}body:not(.tune) main{max-width:860px;margin:auto}
 aside{background:var(--panel);color:var(--on);padding:28px max(20px,env(safe-area-inset-left)) 40px;display:grid;gap:18px;align-content:start}
 main{padding:28px clamp(16px,4vw,56px) 130px;display:grid;gap:16px;align-content:start}
 h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:18px;margin:6px 0 0}p{margin:0}
@@ -25,12 +25,31 @@ input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}
 textarea{min-height:46vh;font:18px/1.6 Georgia,serif;padding:16px;resize:vertical}
 #page{font:19px/1.7 Georgia,serif;max-width:66ch}#page p{margin:0 0 1em}
 #page span{cursor:pointer;border-radius:4px}#page span.on{background:var(--mark)}
-.bar{position:fixed;bottom:0;right:0;left:370px;background:var(--bg);border-top:1px solid var(--line);padding:12px clamp(16px,4vw,56px) max(12px,env(safe-area-inset-bottom));display:grid;gap:6px}
+.bar{position:fixed;bottom:0;right:0;left:0;background:var(--bg);border-top:1px solid var(--line);padding:12px clamp(16px,4vw,56px) max(12px,env(safe-area-inset-bottom));display:grid;gap:6px}
 #status{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 progress{width:100%;height:6px;accent-color:#e0643f}
 [hidden]{display:none!important}
+.tune .bar{left:370px}
+#audio{display:inline-flex;gap:12px;font-size:18px;padding:8px 18px 8px 12px;border-radius:30px;background:var(--panel);color:#fff;border-color:var(--panel)}
+#audio i{width:46px;height:26px;border-radius:13px;background:#ffffff55;position:relative}#audio i::after{content:"";position:absolute;inset:3px auto 3px 3px;width:20px;border-radius:50%;background:#fff}
+#audio[aria-checked=true] i{background:var(--hot)}#audio[aria-checked=true] i::after{left:23px;background:#3a1508}
+@media(prefers-reduced-motion:no-preference){#audio i::after{transition:left .15s}}
+.fix #page span[data-who]:not([data-who=Narrator])::before{content:attr(data-who) ": ";font:600 13px system-ui,sans-serif;color:var(--mute)}
+#page .unsure{text-decoration:underline dotted 2px;text-underline-offset:5px}.fix #page .pick{outline:2px solid #e0643f}
+details{border:1px solid var(--line);border-radius:8px;padding:10px 14px}summary{cursor:pointer;font-weight:600;min-height:28px}
+#cast{display:grid;gap:10px;margin:12px 0}#cast label{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px}
+.check{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px}.check input{width:22px;height:22px;flex:none;accent-color:#e0643f}
+#movie{position:fixed;inset:0;z-index:5;background:#050708;color:#f6f3ea;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;--glow:#24505c}
+#movie::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 28%,var(--glow),transparent 68%);opacity:.55}
+#movie>*{position:relative}#movie .top{padding:max(16px,env(safe-area-inset-top)) 20px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#c9c6bd}
+#movie .top button,#movie .low button{background:#ffffff1c;color:#fff;border-color:transparent}
+#sub{align-self:end;justify-self:center;text-align:center;max-width:24em;padding:0 22px 5vh;font:clamp(24px,4.2vw,42px)/1.35 Georgia,serif;text-wrap:balance}
+#sub.story{font-style:italic;color:#d8d4c8}#sub b{display:block;font:600 17px system-ui,sans-serif;color:var(--hot);margin-bottom:10px;font-style:normal}
+#movie .low{display:flex;gap:12px;justify-content:center;padding:0 16px max(28px,env(safe-area-inset-bottom))}
+@media(prefers-reduced-motion:no-preference){#sub.in{animation:in .35s ease-out}@keyframes in{from{opacity:0}}}
+#title{font-size:30px;font-weight:700;border-color:transparent;padding-left:0}
 .sr{position:absolute;opacity:0;width:1px;height:1px}
-@media(max-width:800px){.app{grid-template-columns:minmax(0,1fr)}.bar{left:0}main{order:0}}
+@media(max-width:800px){.tune .app{grid-template-columns:minmax(0,1fr)}.tune .bar{left:0}}
 </style>
 </head>
 <body>
@@ -57,21 +76,34 @@ progress{width:100%;height:6px;accent-color:#e0643f}
   <label>Voice engine <small>Fast uses your graphics chip. Standard works anywhere but may pause between sentences; saving as audio avoids that.</small><select id="engine"><option value="wasm">Standard, about 90 MB download</option><option value="webgpu">Fast, about 330 MB download</option></select></label>
 </aside>
 <main>
-  <div class="row"><h2 class="grow">Your book</h2>
-    <label class="file">Open text file<input class="sr" type="file" id="file" accept=".txt,.md,text/plain"></label>
-    <button id="edit">Read view</button></div>
+  <input type="text" id="title" aria-label="Book title" placeholder="Book title" maxlength="120">
+  <div class="row">
+    <label class="file">Open book<input class="sr" type="file" id="file" accept=".txt,.md,.docx,.epub,text/plain"></label>
+    <button id="edit">Read view</button><button id="film" class="main">Movie mode</button><button id="tuner" aria-pressed="false">Voice tuner</button></div>
   <textarea id="text" aria-label="Book text" spellcheck="false"></textarea>
-  <div id="read" hidden>
-    <label>Section<select id="sec"></select></label><br>
-    <p style="color:var(--mute);margin-bottom:16px">Tap any sentence to read from there.</p>
+  <div id="read" hidden style="display:grid;gap:16px">
+    <label>Chapter<select id="sec"></select></label>
+    <details><summary>Cast</summary>
+      <label class="check"><input type="checkbox" id="useCast">Give each character their own voice</label>
+      <label class="check"><input type="checkbox" id="scene">Play background sound that follows the scene</label>
+      <label class="check"><input type="checkbox" id="skipTags">Skip short tags such as "he said"</label>
+      <div id="cast"></div>
+      <button id="fix" aria-pressed="false">Fix who is speaking</button>
+    </details>
+    <div class="row" id="fixRow" hidden><label class="grow">Who says this line?<select id="who"></select></label><button id="fixDone" style="align-self:end">Done fixing</button></div>
     <div id="page"></div>
   </div>
 </main>
 </div>
+<div id="movie" role="dialog" aria-modal="true" aria-label="Movie mode" hidden>
+  <div class="top"><span id="mt"></span><button id="mx">Close</button></div>
+  <div id="sub"></div>
+  <div class="low"><button id="mb">Back a line</button><button id="mp">Pause</button><button id="mf">Next line</button></div>
+</div>
 <div class="bar">
   <progress id="prog" max="1" value="0" hidden></progress>
-  <div class="row"><button id="play" class="main">Read aloud</button><button id="stop">Stop</button><button id="wav">Save section as audio</button></div>
-  <div id="status" role="status">The first play downloads the voice engine. After that your browser normally keeps it. Your text stays on this device.</div>
+  <div class="row"><button id="audio" role="switch" aria-checked="false"><i></i><span>Audio</span></button><button id="wav">Save chapter as audio</button></div>
+  <div id="status" role="status">Switch audio on to hear the book. The first time downloads the voices. Your text stays on this device.</div>
 </div>
 
 <script type="text/plain" id="workerSrc">
@@ -182,17 +214,81 @@ function parse(t){
   }
   return secs;
 }
+/* who says what: a best guess from the words around each quote, which the reader can correct */
+const PEOPLE={Hal:['m','Hal Jordan','Jordan','Highball'],Carol:['f','Carol Ferris','Ferris'],Sinestro:['m'],Kilowog:['m'],'Tomar-Re':['m','Tomar'],'Abin Sur':['m','Abin'],'The Guardians':['','Guardian','Guardians','Ganthet'],'Hector Hammond':['m','Hector','Hammond'],'Tom Kalmaku':['m','Tom','Kalmaku'],'The ring':['','ring','Ring']};
+const SAY='said|says|asked|asks|replied|replies|answered|whispered|whispers|shouted|yelled|called|cried|muttered|murmured|growled|barked|snapped|laughed|sighed|added|continued|began|told|insisted|admitted|agreed|breathed|hissed|bellowed|roared|warned|repeated|demanded|joked|teased|offered|explained|announced|intoned|grunted|groaned|chuckled|smiled|grinned|went on';
+const NOT=/^(He|She|It|They|We|You|I|The|A|An|And|But|Then|So|That|This|There|What|Who|No|Yes|Someone|Somebody|Everyone|Nobody|His|Her|My|When|As|If|Now|Just|Finally|Still|Even)$/;
+const esc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function split(p){
+  const out=[],re=/“[^”]*(?:”|$)|"[^"]*(?:"|$)/g;let i=0,m;
+  while((m=re.exec(p))){if(m.index>i)out.push({t:p.slice(i,m.index)});out.push({t:m[0],q:true});i=re.lastIndex}
+  if(i<p.length)out.push({t:p.slice(i)});return out;
+}
+function analyse(paras,fixes={}){
+  const alias={},sex={};
+  for(const [n,[g,...al]] of Object.entries(PEOPLE)){sex[n]=g;for(const a of [n,...al])alias[a]=n}
+  const W="[A-Z][a-zA-Z'’-]+(?: [A-Z][a-zA-Z'’-]+)?",segs=paras.map(split);
+  const learn=n=>{const f=n.split(' ')[0];if(!NOT.test(f)&&!alias[n]&&!alias[f]){alias[n]=n;sex[n]=''}};
+  paras.forEach((p,i)=>segs[i].forEach((s,k)=>{if(s.q)return;let m;
+    if(segs[i][k-1]?.q&&(m=s.t.match(new RegExp(`^\\s*(?:(?:${SAY}) (${W})|(${W}) (?:${SAY})\\b)`))))learn(m[1]||m[2]);
+    if(segs[i][k+1]?.q&&(m=s.t.match(new RegExp(`(${W}) (?:${SAY})[^.!?]*[,:]\\s*$`))))learn(m[1])}));
+  const names=()=>Object.keys(alias).sort((a,b)=>b.length-a.length).map(esc).join('|');
+  const N=names(),any=new RegExp(`(?<![\\w-])(?:the )?(${N})(?![\\w-])(?!['’]s)`,'g'),P=`(?:the |The )?(${N}|[Hh]e|[Ss]he|I)`;
+  const after=new RegExp(`^[\\s,—–-]*(?:${P} (?:\\w+ly )?(?:${SAY})\\b|(?:${SAY}) ${P}(?![\\w-]))`),before=new RegExp(`(?:^|[\\s])${P} (?:\\w+ly )?(?:${SAY})\\b[^.!?]*[,:]\\s*$`),script=new RegExp(`^\\s*(${N}|Narrator)\\s*:\\s*(.+)$`,'i');
+  let recent=[],talk=[],gap=9;
+  const saw=n=>{recent=[n,...recent.filter(x=>x!==n)]};
+  const who=w=>{if(!w)return;if(w==='I')return 'I';const l=w.toLowerCase();if(l==='he'||l==='she'){const g=l==='he'?'m':'f';return recent.find(n=>sex[n]===g)||recent.find(n=>!sex[n]&&n!=='The ring'&&n!=='The Guardians')}return alias[w]};
+  return paras.map((p,i)=>{
+    const sc=p.match(script);
+    if(sc){const w=Object.keys(alias).find(a=>a.toLowerCase()===sc[1].toLowerCase());return [{t:p,say:sc[2],who:alias[w]||'Narrator'}]}
+    const S=segs[i];let sp=null,sure=true;
+    S.forEach((s,k)=>{if(sp||!s.q)return;const a=S[k+1]&&!S[k+1].q&&S[k+1].t.match(after),b=S[k-1]&&!S[k-1].q&&S[k-1].t.match(before);
+      if(b||a){if(b)for(const m of [...S[k-1].t.matchAll(any)].reverse())saw(alias[m[1]]);const w=b?b[1]:a[1]||a[2];sp=who(w)||null}});
+    const nar=S.filter(s=>!s.q).map(s=>s.t).join(' ');
+    if(S.some(s=>s.q)&&!sp){
+      const f=[...nar.matchAll(any)][0],pr=nar.match(/^\s*(He|She)\b/);
+      sp=pr?who(pr[1]):f?alias[f[1]]:null;
+      if(!sp){sure=false;const back=talk.find(t=>t!==talk[0]),near=recent.find(t=>t!==talk[0]),other=near||back;sp=gap<=2&&other?other:null;sure=!!sp&&near===back}
+    }
+    for(const m of [...nar.matchAll(any)].reverse())saw(alias[m[1]]);
+    if(S.some(s=>s.q)){if(sp){talk=[sp,...talk].slice(0,4);if(sp!=='I')saw(sp)}gap=0}else gap++;
+    return S.map((s,k)=>{const fx=fixes[p.slice(0,60)+'|'+k];return {t:s.t,key:p.slice(0,60)+'|'+k,q:!!s.q,who:s.q?fx||sp||'Unknown':'Narrator',unsure:!!s.q&&!fx&&(!sp||!sure),tag:!s.q&&new RegExp(`^[\\s,—–-]*(?:${P} (?:${SAY})|(?:${SAY}) ${P})[.,]?\\s*$`).test(s.t)}});
+  });
+}
 let secs=[],list=[],cur=store.get('pos',{sec:0,i:0});
+let fixes=store.get('fixes',{}),castMap=store.get('cast',{}),opt={useCast:true,skipTags:true,scene:true,...store.get('opt',{})},all=[],pick=-1;
+const voiceNames=()=>[...Object.keys(PRESETS),...Object.keys(mine).map(n=>'mine:'+n)];
+const lookup=k=>k?.startsWith('mine:')?mine[k.slice(5)]:PRESETS[k];
+const SPARE=['Fireside','Bright narrator','Old library','Late night radio'];
+function castVoice(who){
+  if(lookup(castMap[who]))return castMap[who];if(PRESETS[who])return who;if(who==='Unknown'||who==='I')return 'Narrator';
+  let h=0;for(const c of who)h=(h*31+c.charCodeAt(0))>>>0;return SPARE[h%SPARE.length];
+}
+const voiceFor=c=>opt.useCast?{gravel:0,...lookup(castVoice(c.who))}:voice();
+function study(){all=[];const flat=secs.flatMap(s=>s.paras),r=analyse(flat,fixes);let i=0;for(const s of secs){s.segs=r.slice(i,i+s.paras.length);i+=s.paras.length}all=r.flat()}
+function showCast(){
+  const n={Narrator:0};for(const s of all)n[s.who]=(n[s.who]||0)+(s.q||s.say?1:0);
+  $('cast').replaceChildren(...Object.keys(n).sort((a,b)=>(b==='Narrator')-(a==='Narrator')||n[b]-n[a]).map(w=>{
+    const l=document.createElement('label'),d=document.createElement('span'),sm=document.createElement('small'),sel=document.createElement('select');
+    d.textContent=w==='Unknown'?'Not sure who':w==='I'?'"I" in the story':w;sm.textContent=w==='Narrator'?' the story itself':` ${n[w]} line${n[w]===1?'':'s'}`;d.append(sm);
+    sel.append(...voiceNames().map(v=>new Option(v.replace('mine:','Yours: '),v)));sel.value=castVoice(w);
+    sel.onchange=()=>{castMap={...castMap,[w]:sel.value};store.set('cast',castMap);ver++};l.append(d,sel);return l}));
+  $('who').replaceChildren(...[...new Set([...Object.keys(n).filter(w=>w!=='Unknown'),...Object.keys(PEOPLE)])].map(w=>new Option(w==='I'?'"I" in the story':w,w)),new Option('Someone new…','+'));
+}
 function showSec(n,i=0){
-  cur={sec:n,i};store.set('pos',cur);list=[];$('page').replaceChildren();$('sec').value=n;
-  for(const p of secs[n]?.paras||[]){const el=document.createElement('p'),cs=chunks(p);
-    cs.forEach((c,k)=>{const sp=document.createElement('span');sp.textContent=c;sp.dataset.i=list.length;list.push({text:c.trim(),end:k===cs.length-1,sp});el.append(sp)});$('page').append(el)}
+  cur={sec:n,i};store.set('pos',cur);list=[];pick=-1;$('page').replaceChildren();$('sec').value=n;
+  for(const segs of secs[n]?.segs||[]){const el=document.createElement('p');
+    segs.forEach(sg=>{for(const c of chunks(sg.t)){
+      const sp=document.createElement('span');sp.textContent=c;const speak=(sg.say&&c===sg.t?sg.say:sg.say?c.replace(/^[^:]+:\s*/,''):c).replace(/[“”"]/g,'').trim();
+      if(!/[\p{L}\p{N}]/u.test(speak)){el.append(sp);continue}
+      sp.dataset.i=list.length;sp.dataset.who=sg.who;if(sg.unsure)sp.classList.add('unsure');list.push({text:speak,who:sg.who,tag:sg.tag,key:sg.key,sp});el.append(sp)}});
+    if(list.length)list[list.length-1].end=true;$('page').append(el)}
   if(cur.i>=list.length)cur.i=0;mark(cur.i,false);
 }
 function mark(i,scroll=true){$('page').querySelector('.on')?.classList.remove('on');const sp=list[i]?.sp;if(!sp)return;sp.classList.add('on');if(scroll)sp.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 function readView(on){
-  if(on){secs=parse($('text').value);$('sec').replaceChildren(...secs.map((s,i)=>new Option(s.title,i)));if(cur.sec>=secs.length)cur={sec:0,i:0};showSec(cur.sec,cur.i)}
-  $('read').hidden=!on;$('text').hidden=on;$('edit').textContent=on?'Edit text':'Read view';
+  if(on){secs=parse($('text').value);$('sec').replaceChildren(...secs.map((s,i)=>new Option(s.title,i)));study();showCast();if(cur.sec>=secs.length)cur={sec:0,i:0};showSec(cur.sec,cur.i)}
+  $('read').hidden=!on;$('read').style.display=on?'grid':'none';$('text').hidden=on;$('edit').textContent=on?'Edit text':'Read view';
 }
 
 /* engine */
@@ -242,26 +338,53 @@ function playPcm(pcm,v){return new Promise(done=>{const b=ac.createBuffer(1,pcm.
 const rest=(c,v)=>v.gap*(c.end?.7:.2);
 function quiet(sec){return playPcm(new Float32Array(Math.max(1,Math.round(sec*24000))),{pitch:0})}
 
+/* scene sound: made from filtered noise and tones, chosen by words near the current line */
+const SCENES={bar:[/\b(bar|jukebox|bartender|barstool|tavern|pub|diner)\b/i,'#6b3a1e'],space:[/\b(space|stars|Oa|galaxy|planets?|orbit|nebula|void|alien|sector)\b/i,'#1d5a3c'],jet:[/\b(cockpit|jet|fighter|runway|afterburner|hangar|altitude)\b/i,'#3d566b'],rain:[/\b(rain|raining|storm|thunder|downpour)\b/i,'#2a3f5e'],wind:[/\b(wind|cliff|desert|rooftop|mountain|canyon)\b/i,'#6a5a3a'],sea:[/\b(ocean|beach|waves|shore|surf)\b/i,'#1c5266']};
+let amb=null,ambName='';
+function place(i){
+  for(let j=i;j>=0&&j>i-60;j--){const t=list[j]?.text||'';let best='',at=-1;for(const [n,[re]] of Object.entries(SCENES)){const m=list[j].who==='Narrator'&&t.match(re);if(m&&m.index>at){best=n;at=m.index}}if(best)return best}
+  return '';
+}
+function setScene(n){
+  $('movie').style.setProperty('--glow',SCENES[n]?.[1]||'#24505c');
+  if(!opt.scene)n='';if(!ac||n===ambName)return;ambName=n;
+  if(amb){const o=amb;o.g.gain.setTargetAtTime(0,ac.currentTime,.8);setTimeout(()=>{o.src.forEach(x=>x.stop());o.g.disconnect()},4000);amb=null}
+  if(!n)return;
+  const g=ac.createGain(),src=[];g.gain.value=0;g.connect(ac.destination);
+  const nb=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const hiss=(type,f,q,vol,rate=0,deep=0)=>{const b=ac.createBufferSource(),fl=ac.createBiquadFilter(),v=ac.createGain();b.buffer=nb;b.loop=true;b.loopStart=Math.random();fl.type=type;fl.frequency.value=f;fl.Q.value=q;v.gain.value=vol;b.connect(fl).connect(v).connect(g);b.start();src.push(b);
+    if(rate){const l=ac.createOscillator(),a=ac.createGain();l.frequency.value=rate;a.gain.value=vol*deep;l.connect(a).connect(v.gain);l.start();src.push(l)}};
+  const tone=(f,vol,rate)=>{const o=ac.createOscillator(),v=ac.createGain(),l=ac.createOscillator(),a=ac.createGain();o.frequency.value=f;v.gain.value=vol;l.frequency.value=rate;a.gain.value=vol*.6;l.connect(a).connect(v.gain);o.connect(v).connect(g);o.start();l.start();src.push(o,l)};
+  if(n==='bar'){hiss('bandpass',380,1.6,.5,.37,.5);hiss('bandpass',620,2.2,.35,.83,.7);hiss('bandpass',950,3,.16,1.7,.8);tone(110,.02,.2)}
+  if(n==='space'){tone(55,.35,.05);tone(82.6,.2,.08);tone(110.4,.12,.11);tone(164.8,.05,.07);hiss('bandpass',240,3,.08,.06,.8)}
+  if(n==='jet'){hiss('lowpass',320,.7,.6,.15,.25);hiss('bandpass',1300,5,.08,.1,.4);tone(96,.12,.3)}
+  if(n==='rain'){hiss('highpass',1800,.5,.12,.2,.2);hiss('bandpass',700,.6,.18,.13,.3);hiss('lowpass',90,.8,.5,.07,.9)}
+  if(n==='wind'){hiss('bandpass',420,1.8,.5,.11,.7);hiss('bandpass',750,4,.2,.17,.9)}
+  if(n==='sea'){hiss('lowpass',700,.5,.4,.1,.85);hiss('highpass',2200,.5,.07,.1,.95)}
+  g.gain.setTargetAtTime(.09,ac.currentTime,1.5);amb={g,src};
+}
+function subtitle(i){const c=list[i],el=$('sub');if(!c)return;el.replaceChildren();const story=c.who==='Narrator'||c.who==='Unknown';el.className=story?'story':'';if(!story){const b=document.createElement('b');b.textContent=c.who==='I'?'':c.who;el.append(b)}el.append(c.text);void el.offsetWidth;el.classList.add('in')}
 let run=0,ver=0,state='idle';
-function setState(s){state=s;$('play').textContent=s==='playing'?'Pause':s==='paused'?'Resume':'Read aloud';$('wav').textContent=s==='saving'?'Cancel saving':'Save section as audio';$('play').disabled=$('try').disabled=s==='saving'}
+function setState(s){state=s;$('audio').setAttribute('aria-checked',s==='playing');$('mp').textContent=s==='playing'?'Pause':'Play';if(s==='idle')setScene('');$('wav').textContent=s==='saving'?'Cancel saving':'Save chapter as audio';$('audio').disabled=$('try').disabled=s==='saving'}
 function halt(){run++;try{src?.stop()}catch{}src=null;ac?.resume();$('prog').hidden=true;setState('idle')}
 const oops=e=>{halt();say('Something went wrong: '+e.message+'. Check your connection and try again.')};
 async function read(){
   halt();audio();const me=run;setState('playing');let ahead=new Map();
-  const get=i=>{const k=i+':'+ver;if(!ahead.has(k)){const v=voice(),p=gen(list[i].text,v).then(pcm=>({pcm,v}));p.catch(()=>{});ahead.set(k,p)}return ahead.get(k)};
+  const get=i=>{const k=i+':'+ver;if(!ahead.has(k)){const v=voiceFor(list[i]),p=gen(list[i].text,v).then(pcm=>({pcm,v}));p.catch(()=>{});ahead.set(k,p)}return ahead.get(k)};
+  const next=i=>{i++;while(i<list.length&&opt.skipTags&&opt.useCast&&list[i].tag)i++;return i};
   try{
     say('Getting ready…');
     for(;;){
       if(!list.length)break;
       const i=cur.i;
       let k,r;const late=setTimeout(()=>{if(me===run&&state==='playing'&&$('prog').hidden)say('Preparing the next lines…')},900);try{do{k=ver;r=await get(i);if(me!==run)return}while(k!==ver)}finally{clearTimeout(late)}
-      for(let n=1;n<3;n++)if(i+n<list.length)get(i+n);
-      $('prog').hidden=true;mark(i);store.set('pos',cur);say(`${secs[cur.sec].title}: ${i+1} of ${list.length}`);
+      for(let n=0,j=next(i);n<5&&j<list.length;n++,j=next(j))get(j);
+      $('prog').hidden=true;mark(i);store.set('pos',cur);say(opt.useCast?`${list[i].who==='Unknown'?'Narrator':list[i].who} is speaking`:'Reading');fx.set(r.v);subtitle(i);setScene(place(i));
       await playPcm(r.pcm,r.v);if(me!==run)return;
-      await quiet(rest(list[i],voice()));if(me!==run)return;
+      await quiet(rest(list[i],r.v));if(me!==run)return;
       for(const key of ahead.keys())if(+key.split(':')[0]<=i)ahead.delete(key);
-      if(i+1<list.length)cur.i++;
-      else if(cur.sec+1<secs.length){ahead=new Map();showSec(cur.sec+1)}
+      if(next(i)<list.length)cur.i=next(i);
+      else if(cur.sec+1<secs.length){ahead=new Map();showSec(cur.sec+1);$('mt').textContent=[$('title').value,secs[cur.sec].title].filter(Boolean).join(', ')}
       else{cur.i=0;store.set('pos',cur);break}
     }
     setState('idle');say('Finished.');
@@ -270,16 +393,16 @@ async function read(){
 async function sample(){
   halt();audio();const me=run;setState('playing');
   try{say('Getting ready…');const v=voice(),pcm=await gen('Dum dum, dooby doo, dum dum. This is how I sound when I read your story out loud.',v);
-    if(me!==run)return;$('prog').hidden=true;say('Playing a sample.');await playPcm(pcm,v);if(me!==run)return;setState('idle');say('Move a slider and listen again, or save this voice.')}
+    if(me!==run)return;$('prog').hidden=true;say('Playing a sample.');fx.set(v);await playPcm(pcm,v);if(me!==run)return;setState('idle');say('Move a slider and listen again, or save this voice.')}
   catch(e){if(me===run)oops(e)}
 }
 async function saveWav(){
   if(state==='saving'){halt();return say('Saving cancelled.')}
   if($('read').hidden)readView(true);if(!list.length)return say('Add some text first.');
-  halt();const me=run,v=voice(),items=list.slice(),title=secs[cur.sec].title,parts=[];setState('saving');say('Getting ready…');
+  halt();const me=run,items=list.filter(c=>!(opt.skipTags&&opt.useCast&&c.tag)),title=secs[cur.sec].title,parts=[];setState('saving');say('Getting ready…');
   try{
     for(let i=0;i<items.length;i++){
-      const pcm=await gen(items[i].text,v);if(me!==run)return;
+      const v=voiceFor(items[i]),pcm=await gen(items[i].text,v);if(me!==run)return;
       const len=Math.ceil(pcm.length/ratio(v)+rest(items[i],v)*24000)+1;
       const off=new OfflineAudioContext(1,len,24000),f=chain(off,off.destination,v),b=off.createBuffer(1,pcm.length,24000),s=off.createBufferSource();
       b.copyToChannel(pcm,0);s.buffer=b;s.playbackRate.value=ratio(v);s.connect(f.inp);s.start();
@@ -295,19 +418,51 @@ async function saveWav(){
 }
 
 /* controls */
-$('play').onclick=()=>{
-  if(state==='playing'){ac.suspend();setState('paused');say('Paused.')}
-  else if(state==='paused'){ac.resume();setState('playing');say('Reading.')}
-  else{if($('read').hidden)readView(true);if(!list.length){readView(false);return say('Add some text first.')}read()}
+$('audio').onclick=()=>{
+  if(state==='playing'){ac.suspend();setState('paused');say('Audio is off. Your place is kept.')}
+  else if(state==='paused'){ac.resume();setState('playing');say('Reading')}
+  else{if($('read').hidden)readView(true);if(!list.length){readView(false);return say('Open a book or add some text first.')}read()}
 };
-$('stop').onclick=()=>{halt();say('Stopped. Your place is kept.')};
+let lock;
+const film=on=>{$('movie').hidden=!on;document.body.style.overflow=on?'hidden':'';if(on){$('mt').textContent=[$('title').value,secs[cur.sec]?.title].filter(Boolean).join(', ');subtitle(cur.i);$('mp').focus();navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{})}else{lock?.release();lock=null;$('film').focus()}};
+$('film').onclick=()=>{if($('read').hidden)readView(true);if(!list.length)return say('Open a book first.');film(true);if(state!=='playing')$('audio').onclick()};
+$('mx').onclick=()=>film(false);$('mp').onclick=()=>$('audio').onclick();
+const hop=d=>{const on=state==='playing';halt();let i=cur.i+d;while(opt.skipTags&&list[i]?.tag)i+=d;cur.i=Math.max(0,Math.min(list.length-1,i));store.set('pos',cur);mark(cur.i);subtitle(cur.i);if(on)read()};
+$('mb').onclick=()=>hop(-1);$('mf').onclick=()=>hop(1);
+addEventListener('keydown',e=>{if($('movie').hidden)return;if(e.key==='Escape')film(false);if(e.key==='ArrowLeft')hop(-1);if(e.key==='ArrowRight')hop(1)});
+$('tuner').onclick=()=>{const on=document.body.classList.toggle('tune');$('tuner').setAttribute('aria-pressed',on);$('tuner').textContent=on?'Close tuner':'Voice tuner';if(on)scrollTo(0,0)};
+for(const k of ['useCast','skipTags','scene']){$(k).checked=opt[k];$(k).onchange=()=>{opt[k]=$(k).checked;store.set('opt',opt);if(k==='scene')setScene(state==='playing'?place(cur.i):'');else ver++}}
+const fixing=on=>{document.body.classList.toggle('fix',on);$('fix').setAttribute('aria-pressed',on);$('fixRow').hidden=!on;$('who').disabled=true;$('page').querySelector('.pick')?.classList.remove('pick');if(on){halt();say('Tap a spoken line, then choose who says it. Dotted lines are the ones I was unsure about.')}else say('Speakers saved.')};
+$('fix').onclick=()=>fixing(!document.body.classList.contains('fix'));$('fixDone').onclick=()=>fixing(false);
+$('who').onchange=()=>{let w=$('who').value;const c=list[pick];if(!c)return;if(w==='+'){w=(prompt('Character name')||'').trim().slice(0,40);if(!w){$('who').value=c.who;return}}
+  fixes={...fixes,[c.key]:w};store.set('fixes',fixes);const at=pick;study();showCast();showSec(cur.sec,cur.i);choose(at)};
+function choose(i){const c=list[i];if(!c)return;$('page').querySelector('.pick')?.classList.remove('pick');pick=i;c.sp.classList.add('pick');$('who').disabled=false;$('who').value=c.who}
 $('try').onclick=sample;$('wav').onclick=saveWav;
 $('edit').onclick=()=>{halt();readView($('read').hidden)};
 $('sec').onchange=e=>{halt();showSec(+e.target.value)};
-$('page').onclick=e=>{const i=e.target.dataset?.i;if(i===undefined||state==='saving')return;cur.i=+i;mark(cur.i,false);read()};
+$('page').onclick=e=>{const i=e.target.dataset?.i;if(i===undefined||state==='saving')return;if(document.body.classList.contains('fix')){if(list[+i].who!=='Narrator'&&list[+i].key)choose(+i);return}const on=state==='playing';halt();cur.i=+i;store.set('pos',cur);mark(cur.i,false);if(on)read();else say('Reading will start here.')};
+$('title').value=store.get('title','');$('title').oninput=()=>store.set('title',$('title').value);
+async function unzip(buf){
+  const d=new DataView(buf),td=new TextDecoder();let e=buf.byteLength-22;while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('it is not a valid book file');
+  const m={};let o=d.getUint32(e+16,true);for(let n=d.getUint16(e+10,true);n--;){const nl=d.getUint16(o+28,true);m[td.decode(new Uint8Array(buf,o+46,nl))]=[d.getUint16(o+10,true),d.getUint32(o+20,true),d.getUint32(o+42,true)];o+=46+nl+d.getUint16(o+30,true)+d.getUint16(o+32,true)}
+  return async n=>{const f=m[n];if(!f)throw Error('part of the file is missing');const [c,z,h]=f,data=new Uint8Array(buf,h+30+d.getUint16(h+26,true)+d.getUint16(h+28,true),z);
+    return c?new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():td.decode(data)};
+}
+async function bookText(f){
+  if(!/\.(docx|epub)$/i.test(f.name)){if(/\.(pdf|doc|pages|rtf)$/i.test(f.name))throw Error('save it as Word (.docx), EPUB or text first');return f.text()}
+  const get=await unzip(await f.arrayBuffer()),xml=(t,k='application/xml')=>new DOMParser().parseFromString(t,k),tag=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+  if(/docx$/i.test(f.name))return tag(xml(await get('word/document.xml')),'p').map(p=>{
+    const t=tag(p,'r').map(r=>[...r.children].map(c=>c.localName==='t'?c.textContent:/^(tab|br)$/.test(c.localName)?' ':'').join('')).join(''),st=tag(p,'pStyle')[0];
+    return t.trim()&&/^(heading[123]|title)$/i.test(st?.getAttribute('w:val')||'')?'# '+t:t}).join('\n');
+  const opf=tag(xml(await get('META-INF/container.xml')),'rootfile')[0].getAttribute('full-path'),o=xml(await get(opf)),base=opf.replace(/[^/]*$/,'');
+  const items=Object.fromEntries(tag(o,'item').map(i=>[i.getAttribute('id'),i.getAttribute('href')])),out=[];
+  for(const it of tag(o,'itemref')){const h=items[it.getAttribute('idref')];if(!h)continue;const doc=xml(await get(decodeURIComponent(new URL(h.split('#')[0],'https://x/'+base).pathname.slice(1))),'text/html');
+    for(const b of doc.body.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,div')){if(b.querySelector('h1,h2,h3,h4,p,li,blockquote,div'))continue;const t=b.textContent.replace(/\s+/g,' ').trim();if(t)out.push(/^H[1-3]$/.test(b.tagName)?'# '+t:t)}}
+  return out.join('\n');
+}
 let timer;const keep=()=>{if(!store.set('text',$('text').value))say('This text is too long for the browser to remember. It will still read, but open the file again next time.')};
 $('text').oninput=()=>{cur={sec:0,i:0};store.set('pos',cur);clearTimeout(timer);timer=setTimeout(keep,500)};
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;halt();$('text').value=await f.text();cur={sec:0,i:0};store.set('pos',cur);readView(true);say('Opened '+f.name+'.');keep();e.target.value=''};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;halt();let t;try{t=await bookText(f)}catch(err){e.target.value='';return say('Could not open that file: '+err.message)}$('text').value=t;$('title').value=f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');store.set('title',$('title').value);cur={sec:0,i:0};store.set('pos',cur);readView(true);say('Opened '+f.name+'.');keep();e.target.value=''};
 KEYS.forEach(k=>{$(k).addEventListener('input',()=>fx?.set(voice()));$(k).addEventListener('change',()=>{if(!['warm','breath','gravel','gap'].includes(k))ver++;store.set('now',voice());listSaved()})});
 $('saved').onchange=e=>{const k=e.target.value,v=(k[0]==='m'?mine:PRESETS)[k.slice(2)];if(!v)return;setVoice(v);ver++;fx?.set(voice());store.set('now',voice());$('del').disabled=k[0]!=='m'};
 $('save').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return say('Give the voice a name first.')}mine={...mine,[n]:voice()};const ok=store.set('voices',mine);listSaved('m:'+n);$('name').value='';say(ok?`Saved "${n}".`:'This browser would not save the voice.')};
@@ -323,6 +478,7 @@ $('text').value=store.get('text',`Chapter One
 This is a sample. Paste your own book here, or open a text file.
 
 The bar had one good speaker and a jukebox older than anyone in the room. "You're really going to sing?" she asked. He already was.`);
+if($('text').value.trim())readView(true);
 }
 </script>
 </body>
