@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voice reader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1f25);--ink:light-dark(#14262c,#eaf1f2);--mute:light-dark(#54676d,#a3b8bd);--line:light-dark(#ccd6d8,#2c464e);--panel:#0f4c5c;--on:#fff;--hot:#ffb59e;--mark:light-dark(#ffdccf,#7a3b29)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);min-height:100vh}
+aside{background:var(--panel);color:var(--on);padding:28px max(20px,env(safe-area-inset-left)) 40px;display:grid;gap:18px;align-content:start}
+main{padding:28px clamp(16px,4vw,56px) 130px;display:grid;gap:16px;align-content:start}
+h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:18px;margin:6px 0 0}p{margin:0}
+label{display:grid;gap:4px;font-weight:600}label small{font-weight:400;opacity:.85;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>.grow{flex:1 1 130px}
+.ends{display:flex;justify-content:space-between;font-size:14px;font-weight:400}
+select,input[type=text],textarea,button,.file{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;width:100%}
+button,.file{width:auto;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--hot);color:#3a1508;border-color:var(--hot)}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--hot)}
+:focus-visible,.file:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+textarea{min-height:46vh;font:18px/1.6 Georgia,serif;padding:16px;resize:vertical}
+#page{font:19px/1.7 Georgia,serif;max-width:66ch}#page p{margin:0 0 1em}
+#page span{cursor:pointer;border-radius:4px}#page span.on{background:var(--mark)}
+.bar{position:fixed;bottom:0;right:0;left:370px;background:var(--bg);border-top:1px solid var(--line);padding:12px clamp(16px,4vw,56px) max(12px,env(safe-area-inset-bottom));display:grid;gap:6px}
+#status{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+progress{width:100%;height:6px;accent-color:#e0643f}
+[hidden]{display:none!important}
+.sr{position:absolute;opacity:0;width:1px;height:1px}
+@media(max-width:800px){.app{grid-template-columns:minmax(0,1fr)}.bar{left:0}main{order:0}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Your voice</h1>
+  <div class="row">
+    <label class="grow">Saved voices<select id="saved"></select></label>
+    <button id="del" style="align-self:end">Delete</button>
+  </div>
+  <label>First voice<select id="a"></select></label>
+  <label>Second voice<select id="b"></select></label>
+  <label>Blend<input type="range" id="mix" min="0" max="100"><span class="ends"><span>First</span><span>Second</span></span></label>
+  <label>Delivery <small>Whose rhythm and melody it reads with</small><select id="style"></select></label>
+  <label>Accent<select id="accent"><option value="a">American</option><option value="b">British</option></select></label>
+  <label>Pitch<input type="range" id="pitch" min="-5" max="5" step="0.25"><span class="ends"><span>Deeper</span><span>Higher</span></span></label>
+  <label>Speed<input type="range" id="speed" min="0.7" max="1.4" step="0.05"><span class="ends"><span>Slower</span><span>Faster</span></span></label>
+  <label>Warmth<input type="range" id="warm" min="-10" max="10" step="1"><span class="ends"><span>Crisp</span><span>Warm</span></span></label>
+  <label>Breath<input type="range" id="breath" min="0" max="10" step="0.5"><span class="ends"><span>Clear</span><span>Breathy</span></span></label>
+  <label>Pauses<input type="range" id="gap" min="0" max="3" step="0.1"><span class="ends"><span>Tight</span><span>Roomy</span></span></label>
+  <button id="try" class="main">Hear this voice</button>
+  <div class="row"><input class="grow" type="text" id="name" maxlength="40" placeholder="Name this voice" aria-label="Name this voice"><button id="save">Save voice</button></div>
+  <label>Voice engine <small>Larger sounds cleaner but needs a recent computer</small><select id="engine"><option value="wasm">Standard, about 90 MB</option><option value="webgpu">Larger, about 330 MB</option></select></label>
+</aside>
+<main>
+  <div class="row"><h2 class="grow">Your book</h2>
+    <label class="file">Open text file<input class="sr" type="file" id="file" accept=".txt,.md,text/plain"></label>
+    <button id="edit">Read view</button></div>
+  <textarea id="text" aria-label="Book text" spellcheck="false"></textarea>
+  <div id="read" hidden>
+    <label>Section<select id="sec"></select></label><br>
+    <p style="color:var(--mute);margin-bottom:16px">Tap any sentence to read from there.</p>
+    <div id="page"></div>
+  </div>
+</main>
+</div>
+<div class="bar">
+  <progress id="prog" max="1" value="0" hidden></progress>
+  <div class="row"><button id="play" class="main">Read aloud</button><button id="stop">Stop</button><button id="wav">Save section as audio</button></div>
+  <div id="status" role="status">The first play downloads the voice engine. After that your browser normally keeps it. Your text stays on this device.</div>
+</div>
+
+<script type="text/plain" id="workerSrc">
+const LIB='https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
+const REPO='onnx-community/Kokoro-82M-v1.0-ONNX';
+const bins={};let tts,style,chain=Promise.resolve();
+async function bin(id){
+  if(bins[id])return bins[id];
+  const url=`https://huggingface.co/${REPO}/resolve/main/voices/${id}.bin`;
+  let c,r;try{c=await caches.open('kokoro-voices');r=await c.match(url)}catch(e){}
+  if(!r){r=await fetch(url);if(!r.ok)throw Error('Could not download voice '+id+' ('+r.status+')');if(c)try{await c.put(url,r.clone())}catch(e){}}
+  return bins[id]=new Float32Array(await r.arrayBuffer());
+}
+// A voice is a table of 256-number rows, one per phrase length.
+// Numbers 0-127 set the sound; 128-255 set rhythm and melody.
+function blend(A,B,S,mix,row){
+  const o=new Float32Array(256),k=row*256;
+  for(let i=0;i<256;i++)o[i]=(S&&i>=128)?S[k+i]:A[k+i]*(1-mix)+B[k+i]*mix;
+  return o;
+}
+async function load(engine){
+  const {KokoroTTS}=await import(LIB);
+  const files={};
+  const progress_callback=p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];
+    let l=0,t=0;for(const f of Object.values(files)){l+=f[0];t+=f[1]}postMessage({type:'load',loaded:l,total:t})}};
+  const get=d=>KokoroTTS.from_pretrained(REPO,{device:d,dtype:d==='webgpu'?'fp32':'q8',progress_callback});
+  let t;
+  if(engine==='webgpu'&&self.navigator.gpu){try{t=await get('webgpu')}catch(e){postMessage({type:'note',text:'The larger engine would not start here, so this is using the standard one.'})}}
+  else if(engine==='webgpu')postMessage({type:'note',text:'This browser cannot run the larger engine, so this is using the standard one.'});
+  t=t||await get('wasm');
+  const real=t.model;
+  t.model=x=>{const row=Math.min(Math.max(x.input_ids.dims.at(-1)-2,0),509);
+    x.style.data.set(blend(style.A,style.B,style.S,style.mix,row));return real(x)};
+  return t;
+}
+onmessage=({data:m})=>{chain=chain.then(async()=>{
+  try{
+    if(!tts)tts=await load(m.engine);
+    const v=m.v;
+    const [A,B,S]=await Promise.all([bin(v.a),bin(v.b),v.style?bin(v.style):null]);
+    style={A,B,S,mix:v.mix/100};
+    const r=await tts.generate(m.text,{voice:v.accent==='b'?'bf_emma':'af_heart',speed:m.speed});
+    const pcm=new Float32Array(r.audio);
+    postMessage({type:'audio',id:m.id,pcm},[pcm.buffer]);
+  }catch(e){postMessage({type:'error',id:m.id,text:String(e&&e.message||e)})}
+})};
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const VOICES={'American women':'af_heart af_bella af_nicole af_aoede af_kore af_sarah af_nova af_sky af_alloy af_jessica af_river','American men':'am_michael am_fenrir am_puck am_echo am_eric am_liam am_onyx am_adam am_santa','British women':'bf_emma bf_isabella bf_alice bf_lily','British men':'bm_george bm_fable bm_lewis bm_daniel'};
+const nice=id=>id[3].toUpperCase()+id.slice(4);
+const opts=Object.entries(VOICES).map(([g,l])=>`<optgroup label="${g}">${l.split(' ').map(v=>`<option value="${v}">${nice(v)}</option>`).join('')}</optgroup>`).join('');
+$('a').innerHTML=$('b').innerHTML=opts;$('style').innerHTML='<option value="">Same as the blend</option>'+opts;
+const KEYS=['a','b','mix','style','accent','pitch','speed','warm','breath','gap'];
+const PRESETS={
+ 'Fireside':{a:'am_michael',b:'bm_george',mix:30,style:'',accent:'a',pitch:-1,speed:.95,warm:4,breath:1,gap:1.2},
+ 'Late night radio':{a:'af_heart',b:'af_nicole',mix:35,style:'',accent:'a',pitch:-.5,speed:.9,warm:5,breath:3,gap:1.3},
+ 'Bright narrator':{a:'af_heart',b:'af_bella',mix:50,style:'',accent:'a',pitch:0,speed:1,warm:0,breath:0,gap:1},
+ 'Old library':{a:'bm_george',b:'bm_fable',mix:50,style:'',accent:'b',pitch:-1.5,speed:.9,warm:3,breath:.5,gap:1.4}};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('reader.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('reader.'+k,JSON.stringify(v));return true}catch{return false}}};
+let mine=store.get('voices',{});
+const say=t=>$('status').textContent=t;
+const voice=()=>Object.fromEntries(KEYS.map(k=>[k,$(k).type==='range'?+$(k).value:$(k).value]));
+const setVoice=v=>KEYS.forEach(k=>{if(v[k]!==undefined)$(k).value=v[k]});
+function listSaved(sel=''){
+  const s=$('saved');s.replaceChildren(new Option('Current settings',''));
+  for(const [label,set,p] of [['Yours',mine,'m:'],['Starters',PRESETS,'p:']]){
+    const g=document.createElement('optgroup');g.label=label;for(const n of Object.keys(set))g.append(new Option(n,p+n));if(g.children.length)s.append(g)}
+  s.value=sel;$('del').disabled=!sel.startsWith('m:');
+}
+
+/* text into sections, paragraphs and short chunks */
+function chunks(p){
+  const seg=window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(p)].map(s=>s.segment):p.match(/[^.!?]+[.!?]*["'”’)]*\s*|[.!?]+/g)||[p];
+  const out=[];let cur='';
+  const push=()=>{if(cur.trim())out.push(cur);cur=''};
+  for(let s of seg){
+    if(cur&&(cur+s).length>180)push();
+    while(s.length>300){let c=Math.max(s.lastIndexOf(', ',280),s.lastIndexOf('; ',280));if(c<80)c=s.lastIndexOf(' ',280);if(c<1)c=279;push();out.push(s.slice(0,c+1));s=s.slice(c+1)}
+    cur+=s;
+  }
+  push();return out;
+}
+const HEAD=/^\s*(#{1,3}\s+\S.*|(chapter|part|book)\s+([\divxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)\b.{0,80}|prologue|epilogue)\s*$/i;
+function parse(t){
+  const raw=t.replace(/\r\n?/g,'\n');
+  // Hard-wrapped files use blank lines between paragraphs and have consistently short lines.
+  const lines=raw.split('\n').filter(l=>l.trim());
+  const wrapped=/\n\s*\n/.test(raw)&&lines.length>8&&lines.every(l=>l.length<100);
+  const paras=raw.split(wrapped?/\n\s*\n/:/\n/).map(p=>p.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const secs=[];let s=null,n=0;
+  for(const p of paras){
+    const h=HEAD.test(p);
+    if(!s||h||s.paras.length>=200){n++;const title=h?p.replace(/^#+\s*/,''):s?'Part '+n:'Beginning';s={title:title.slice(0,80),paras:[]};secs.push(s)}
+    s.paras.push(p.replace(/^#+\s*/,''));
+  }
+  return secs;
+}
+let secs=[],list=[],cur=store.get('pos',{sec:0,i:0});
+function showSec(n,i=0){
+  cur={sec:n,i};store.set('pos',cur);list=[];$('page').replaceChildren();$('sec').value=n;
+  for(const p of secs[n]?.paras||[]){const el=document.createElement('p'),cs=chunks(p);
+    cs.forEach((c,k)=>{const sp=document.createElement('span');sp.textContent=c;sp.dataset.i=list.length;list.push({text:c.trim(),end:k===cs.length-1,sp});el.append(sp)});$('page').append(el)}
+  if(cur.i>=list.length)cur.i=0;mark(cur.i,false);
+}
+function mark(i,scroll=true){$('page').querySelector('.on')?.classList.remove('on');const sp=list[i]?.sp;if(!sp)return;sp.classList.add('on');if(scroll)sp.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function readView(on){
+  if(on){secs=parse($('text').value);$('sec').replaceChildren(...secs.map((s,i)=>new Option(s.title,i)));if(cur.sec>=secs.length)cur={sec:0,i:0};showSec(cur.sec,cur.i)}
+  $('read').hidden=!on;$('text').hidden=on;$('edit').textContent=on?'Edit text':'Read view';
+}
+
+/* engine */
+let worker,nextId=0;const wait=new Map();
+function fail(text){for(const w of wait.values())w.no(Error(text));wait.clear();worker?.terminate();worker=null}
+function engine(){
+  if(worker)return worker;
+  worker=new Worker(URL.createObjectURL(new Blob([$('workerSrc').textContent],{type:'text/javascript'})),{type:'module'});
+  worker.onmessage=({data:m})=>{
+    if(m.type==='load'){$('prog').hidden=m.loaded>=m.total;$('prog').value=m.loaded/m.total;say(m.loaded>=m.total?'Starting the voice engine…':`Downloading the voice engine: ${Math.round(m.loaded/1e6)} of ${Math.round(m.total/1e6)} MB`)}
+    else if(m.type==='note')say(m.text);
+    else{const w=wait.get(m.id);wait.delete(m.id);if(w)m.type==='audio'?w.ok(m.pcm):w.no(Error(m.text))}
+  };
+  worker.onerror=e=>fail(e.message||'The voice engine stopped');
+  return worker;
+}
+const ratio=v=>2**(v.pitch/12);
+// Pitch: play faster or slower, and ask the model for the opposite speed so the pace stays put.
+function gen(text,v){return new Promise((ok,no)=>{const id=++nextId;wait.set(id,{ok,no});
+  engine().postMessage({id,text,v,speed:Math.min(2,Math.max(.5,v.speed/ratio(v))),engine:$('engine').value})})}
+
+/* sound shaping, used live and for saved files */
+let noise;
+function chain(ac,dest,v){
+  const inp=ac.createGain(),lo=ac.createBiquadFilter(),hi=ac.createBiquadFilter(),out=ac.createDynamicsCompressor();
+  lo.type='lowshelf';lo.frequency.value=260;hi.type='highshelf';hi.frequency.value=3800;
+  out.threshold.value=-10;out.ratio.value=4;
+  const abs=ac.createWaveShaper(),env=ac.createBiquadFilter(),vca=ac.createGain(),amt=ac.createGain(),hp=ac.createBiquadFilter(),n=ac.createBufferSource();
+  abs.curve=new Float32Array([1,0,1]);env.type='lowpass';env.frequency.value=18;vca.gain.value=0;hp.type='bandpass';hp.frequency.value=4200;hp.Q.value=.5;
+  if(!noise){noise=new Float32Array(48000);for(let i=0;i<48000;i++)noise[i]=Math.random()*2-1}
+  const nb=ac.createBuffer(1,48000,24000);nb.copyToChannel(noise,0);n.buffer=nb;n.loop=true;n.start();
+  inp.connect(lo).connect(hi).connect(out);inp.connect(abs).connect(env).connect(vca.gain);n.connect(hp).connect(vca).connect(amt).connect(out);out.connect(dest);
+  const set=v=>{lo.gain.value=v.warm*.6;hi.gain.value=-v.warm*.8;amt.gain.value=v.breath*.14};set(v);
+  return {inp,set};
+}
+let ac,fx,src;
+function audio(){
+  if(!ac){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+    ac=new (window.AudioContext||window.webkitAudioContext)();fx=chain(ac,ac.destination,voice())}
+  ac.resume();return ac;
+}
+function playPcm(pcm,v){return new Promise(done=>{const b=ac.createBuffer(1,pcm.length,24000);b.copyToChannel(pcm,0);src=ac.createBufferSource();src.buffer=b;src.playbackRate.value=ratio(v);src.connect(fx.inp);src.onended=done;src.start()})}
+const rest=(c,v)=>v.gap*(c.end?.7:.2);
+function quiet(sec){return playPcm(new Float32Array(Math.max(1,Math.round(sec*24000))),{pitch:0})}
+
+let run=0,ver=0,state='idle';
+function setState(s){state=s;$('play').textContent=s==='playing'?'Pause':s==='paused'?'Resume':'Read aloud';$('wav').textContent=s==='saving'?'Cancel saving':'Save section as audio';$('play').disabled=$('try').disabled=s==='saving'}
+function halt(){run++;try{src?.stop()}catch{}src=null;ac?.resume();$('prog').hidden=true;setState('idle')}
+const oops=e=>{halt();say('Something went wrong: '+e.message+'. Check your connection and try again.')};
+async function read(){
+  halt();audio();const me=run;setState('playing');let ahead=new Map();
+  const get=i=>{const k=i+':'+ver;if(!ahead.has(k)){const v=voice(),p=gen(list[i].text,v).then(pcm=>({pcm,v}));p.catch(()=>{});ahead.set(k,p)}return ahead.get(k)};
+  try{
+    say('Getting ready…');
+    for(;;){
+      if(!list.length)break;
+      const i=cur.i;
+      let k,r;do{k=ver;r=await get(i);if(me!==run)return}while(k!==ver);
+      for(let n=1;n<3;n++)if(i+n<list.length)get(i+n);
+      $('prog').hidden=true;mark(i);store.set('pos',cur);say(`${secs[cur.sec].title}: ${i+1} of ${list.length}`);
+      await playPcm(r.pcm,r.v);if(me!==run)return;
+      await quiet(rest(list[i],voice()));if(me!==run)return;
+      for(const key of ahead.keys())if(+key.split(':')[0]<=i)ahead.delete(key);
+      if(i+1<list.length)cur.i++;
+      else if(cur.sec+1<secs.length){ahead=new Map();showSec(cur.sec+1)}
+      else{cur.i=0;store.set('pos',cur);break}
+    }
+    setState('idle');say('Finished.');
+  }catch(e){if(me===run)oops(e)}
+}
+async function sample(){
+  halt();audio();const me=run;setState('playing');
+  try{say('Getting ready…');const v=voice(),pcm=await gen('Dum dum, dooby doo, dum dum. This is how I sound when I read your story out loud.',v);
+    if(me!==run)return;$('prog').hidden=true;say('Playing a sample.');await playPcm(pcm,v);if(me!==run)return;setState('idle');say('Move a slider and listen again, or save this voice.')}
+  catch(e){if(me===run)oops(e)}
+}
+async function saveWav(){
+  if(state==='saving'){halt();return say('Saving cancelled.')}
+  if($('read').hidden)readView(true);if(!list.length)return say('Add some text first.');
+  halt();const me=run,v=voice(),items=list.slice(),title=secs[cur.sec].title,parts=[];setState('saving');say('Getting ready…');
+  try{
+    for(let i=0;i<items.length;i++){
+      const pcm=await gen(items[i].text,v);if(me!==run)return;
+      const len=Math.ceil(pcm.length/ratio(v)+rest(items[i],v)*24000)+1;
+      const off=new OfflineAudioContext(1,len,24000),f=chain(off,off.destination,v),b=off.createBuffer(1,pcm.length,24000),s=off.createBufferSource();
+      b.copyToChannel(pcm,0);s.buffer=b;s.playbackRate.value=ratio(v);s.connect(f.inp);s.start();
+      const d=(await off.startRendering()).getChannelData(0);if(me!==run)return;
+      const o=new Int16Array(d.length);for(let j=0;j<d.length;j++)o[j]=Math.max(-1,Math.min(1,d[j]))*32767;parts.push(o);
+      $('prog').hidden=false;$('prog').value=(i+1)/items.length;say(`Saving ${title}: ${i+1} of ${items.length}. Keep this page open.`);
+    }
+    const bytes=parts.reduce((n,p)=>n+p.byteLength,0),h=new DataView(new ArrayBuffer(44)),w=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
+    w(0,'RIFF');h.setUint32(4,36+bytes,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,24000,true);h.setUint32(28,48000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,bytes,true);
+    const a=document.createElement('a'),u=URL.createObjectURL(new Blob([h,...parts],{type:'audio/wav'}));a.href=u;a.download=(title.replace(/[^\w -]/g,'').trim()||'section')+'.wav';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+    $('prog').hidden=true;setState('idle');say('Saved '+title+' as an audio file.');
+  }catch(e){if(me===run)oops(e)}
+}
+
+/* controls */
+$('play').onclick=()=>{
+  if(state==='playing'){ac.suspend();setState('paused');say('Paused.')}
+  else if(state==='paused'){ac.resume();setState('playing');say('Reading.')}
+  else{if($('read').hidden)readView(true);if(!list.length){readView(false);return say('Add some text first.')}read()}
+};
+$('stop').onclick=()=>{halt();say('Stopped. Your place is kept.')};
+$('try').onclick=sample;$('wav').onclick=saveWav;
+$('edit').onclick=()=>{halt();readView($('read').hidden)};
+$('sec').onchange=e=>{halt();showSec(+e.target.value)};
+$('page').onclick=e=>{const i=e.target.dataset?.i;if(i===undefined||state==='saving')return;cur.i=+i;mark(cur.i,false);read()};
+let timer;const keep=()=>{if(!store.set('text',$('text').value))say('This text is too long for the browser to remember. It will still read, but open the file again next time.')};
+$('text').oninput=()=>{cur={sec:0,i:0};store.set('pos',cur);clearTimeout(timer);timer=setTimeout(keep,500)};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;halt();$('text').value=await f.text();cur={sec:0,i:0};store.set('pos',cur);readView(true);say('Opened '+f.name+'.');keep();e.target.value=''};
+KEYS.forEach(k=>{$(k).addEventListener('input',()=>fx?.set(voice()));$(k).addEventListener('change',()=>{if(!['warm','breath','gap'].includes(k))ver++;store.set('now',voice());listSaved()})});
+$('saved').onchange=e=>{const k=e.target.value,v=(k[0]==='m'?mine:PRESETS)[k.slice(2)];if(!v)return;setVoice(v);ver++;fx?.set(voice());store.set('now',voice());$('del').disabled=k[0]!=='m'};
+$('save').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return say('Give the voice a name first.')}mine={...mine,[n]:voice()};const ok=store.set('voices',mine);listSaved('m:'+n);$('name').value='';say(ok?`Saved "${n}".`:'This browser would not save the voice.')};
+$('del').onclick=()=>{const n=$('saved').value.slice(2);delete mine[n];store.set('voices',mine);listSaved();say(`Deleted "${n}".`)};
+$('engine').value=store.get('engine','wasm');
+$('engine').onchange=()=>{halt();fail('Engine changed');store.set('engine',$('engine').value);say('The new engine downloads on the next play.')};
+
+setVoice(PRESETS.Fireside);setVoice(store.get('now',{}));listSaved();
+$('text').value=store.get('text',`Chapter One
+
+This is a sample. Paste your own book here, or open a text file.
+
+The bar had one good speaker and a jukebox older than anyone in the room. "You're really going to sing?" she asked. He already was.`);
+}
+</script>
+</body>
+</html>
