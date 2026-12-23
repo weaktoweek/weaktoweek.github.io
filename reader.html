@@ -53,7 +53,7 @@ progress{width:100%;height:6px;accent-color:#e0643f}
   <label>Pauses<input type="range" id="gap" min="0" max="3" step="0.1"><span class="ends"><span>Tight</span><span>Roomy</span></span></label>
   <button id="try" class="main">Hear this voice</button>
   <div class="row"><input class="grow" type="text" id="name" maxlength="40" placeholder="Name this voice" aria-label="Name this voice"><button id="save">Save voice</button></div>
-  <label>Voice engine <small>Larger sounds cleaner but needs a recent computer</small><select id="engine"><option value="wasm">Standard, about 90 MB</option><option value="webgpu">Larger, about 330 MB</option></select></label>
+  <label>Voice engine <small>Fast uses your graphics chip. Standard works anywhere but may pause between sentences; saving as audio avoids that.</small><select id="engine"><option value="wasm">Standard, about 90 MB download</option><option value="webgpu">Fast, about 330 MB download</option></select></label>
 </aside>
 <main>
   <div class="row"><h2 class="grow">Your book</h2>
@@ -98,8 +98,8 @@ async function load(engine){
     let l=0,t=0;for(const f of Object.values(files)){l+=f[0];t+=f[1]}postMessage({type:'load',loaded:l,total:t})}};
   const get=d=>KokoroTTS.from_pretrained(REPO,{device:d,dtype:d==='webgpu'?'fp32':'q8',progress_callback});
   let t;
-  if(engine==='webgpu'&&self.navigator.gpu){try{t=await get('webgpu')}catch(e){postMessage({type:'note',text:'The larger engine would not start here, so this is using the standard one.'})}}
-  else if(engine==='webgpu')postMessage({type:'note',text:'This browser cannot run the larger engine, so this is using the standard one.'});
+  if(engine==='webgpu'&&self.navigator.gpu){try{t=await get('webgpu')}catch(e){postMessage({type:'note',text:'The fast engine would not start here, so this is using the standard one.'})}}
+  else if(engine==='webgpu')postMessage({type:'note',text:'This browser cannot run the fast engine, so this is using the standard one.'});
   t=t||await get('wasm');
   const real=t.model;
   t.model=x=>{const row=Math.min(Math.max(x.input_ids.dims.at(-1)-2,0),509);
@@ -238,7 +238,7 @@ async function read(){
     for(;;){
       if(!list.length)break;
       const i=cur.i;
-      let k,r;do{k=ver;r=await get(i);if(me!==run)return}while(k!==ver);
+      let k,r;const late=setTimeout(()=>{if(me===run&&state==='playing'&&$('prog').hidden)say('Preparing the next lines…')},900);try{do{k=ver;r=await get(i);if(me!==run)return}while(k!==ver)}finally{clearTimeout(late)}
       for(let n=1;n<3;n++)if(i+n<list.length)get(i+n);
       $('prog').hidden=true;mark(i);store.set('pos',cur);say(`${secs[cur.sec].title}: ${i+1} of ${list.length}`);
       await playPcm(r.pcm,r.v);if(me!==run)return;
@@ -296,7 +296,9 @@ KEYS.forEach(k=>{$(k).addEventListener('input',()=>fx?.set(voice()));$(k).addEve
 $('saved').onchange=e=>{const k=e.target.value,v=(k[0]==='m'?mine:PRESETS)[k.slice(2)];if(!v)return;setVoice(v);ver++;fx?.set(voice());store.set('now',voice());$('del').disabled=k[0]!=='m'};
 $('save').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return say('Give the voice a name first.')}mine={...mine,[n]:voice()};const ok=store.set('voices',mine);listSaved('m:'+n);$('name').value='';say(ok?`Saved "${n}".`:'This browser would not save the voice.')};
 $('del').onclick=()=>{const n=$('saved').value.slice(2);delete mine[n];store.set('voices',mine);listSaved();say(`Deleted "${n}".`)};
-$('engine').value=store.get('engine','wasm');
+const phone=/iPhone|iPad|Android/i.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+$('engine').value=store.get('engine',navigator.gpu&&!phone?'webgpu':'wasm');
+if(navigator.gpu&&!phone)navigator.gpu.requestAdapter().then(a=>{if(!a&&!store.get('engine'))$('engine').value='wasm'}).catch(()=>{});
 $('engine').onchange=()=>{halt();fail('Engine changed');store.set('engine',$('engine').value);say('The new engine downloads on the next play.')};
 
 setVoice(PRESETS.Fireside);setVoice(store.get('now',{}));listSaved();
