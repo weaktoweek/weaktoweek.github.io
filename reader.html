@@ -128,7 +128,7 @@ const opts=Object.entries(VOICES).map(([g,l])=>`<optgroup label="${g}">${l.split
 $('a').innerHTML=$('b').innerHTML=opts;$('style').innerHTML='<option value="">Same as the blend</option>'+opts;
 const KEYS=['a','b','mix','style','accent','pitch','speed','warm','breath','gravel','gap'];
 const PRESETS={
- 'Charmer':{a:'am_puck',b:'am_fenrir',mix:35,style:'',accent:'a',pitch:-.5,speed:1.08,warm:2,breath:.5,gravel:3,gap:.8},
+ 'Charmer':{a:'am_puck',b:'am_fenrir',mix:35,style:'',accent:'a',pitch:-.5,speed:1.08,warm:2,breath:.5,gravel:0,gap:.8},
  'Fireside':{a:'am_michael',b:'bm_george',mix:30,style:'',accent:'a',pitch:-1,speed:.95,warm:4,breath:1,gap:1.2},
  'Late night radio':{a:'af_heart',b:'af_nicole',mix:35,style:'',accent:'a',pitch:-.5,speed:.9,warm:5,breath:3,gap:1.3},
  'Bright narrator':{a:'af_heart',b:'af_bella',mix:50,style:'',accent:'a',pitch:0,speed:1,warm:0,breath:0,gap:1},
