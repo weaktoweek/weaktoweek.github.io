@@ -50,6 +50,7 @@ progress{width:100%;height:6px;accent-color:#e0643f}
   <label>Speed<input type="range" id="speed" min="0.7" max="1.4" step="0.05"><span class="ends"><span>Slower</span><span>Faster</span></span></label>
   <label>Warmth<input type="range" id="warm" min="-10" max="10" step="1"><span class="ends"><span>Crisp</span><span>Warm</span></span></label>
   <label>Breath<input type="range" id="breath" min="0" max="10" step="0.5"><span class="ends"><span>Clear</span><span>Breathy</span></span></label>
+  <label>Gravel<input type="range" id="gravel" min="0" max="10" step="0.5"><span class="ends"><span>Smooth</span><span>Rough</span></span></label>
   <label>Pauses<input type="range" id="gap" min="0" max="3" step="0.1"><span class="ends"><span>Tight</span><span>Roomy</span></span></label>
   <button id="try" class="main">Hear this voice</button>
   <div class="row"><input class="grow" type="text" id="name" maxlength="40" placeholder="Name this voice" aria-label="Name this voice"><button id="save">Save voice</button></div>
@@ -125,8 +126,9 @@ const VOICES={'American women':'af_heart af_bella af_nicole af_aoede af_kore af_
 const nice=id=>id[3].toUpperCase()+id.slice(4);
 const opts=Object.entries(VOICES).map(([g,l])=>`<optgroup label="${g}">${l.split(' ').map(v=>`<option value="${v}">${nice(v)}</option>`).join('')}</optgroup>`).join('');
 $('a').innerHTML=$('b').innerHTML=opts;$('style').innerHTML='<option value="">Same as the blend</option>'+opts;
-const KEYS=['a','b','mix','style','accent','pitch','speed','warm','breath','gap'];
+const KEYS=['a','b','mix','style','accent','pitch','speed','warm','breath','gravel','gap'];
 const PRESETS={
+ 'Charmer':{a:'am_puck',b:'am_fenrir',mix:35,style:'',accent:'a',pitch:-.5,speed:1.08,warm:2,breath:.5,gravel:3,gap:.8},
  'Fireside':{a:'am_michael',b:'bm_george',mix:30,style:'',accent:'a',pitch:-1,speed:.95,warm:4,breath:1,gap:1.2},
  'Late night radio':{a:'af_heart',b:'af_nicole',mix:35,style:'',accent:'a',pitch:-.5,speed:.9,warm:5,breath:3,gap:1.3},
  'Bright narrator':{a:'af_heart',b:'af_bella',mix:50,style:'',accent:'a',pitch:0,speed:1,warm:0,breath:0,gap:1},
@@ -135,7 +137,7 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('reader.'+k))??
 let mine=store.get('voices',{});
 const say=t=>$('status').textContent=t;
 const voice=()=>Object.fromEntries(KEYS.map(k=>[k,$(k).type==='range'?+$(k).value:$(k).value]));
-const setVoice=v=>KEYS.forEach(k=>{if(v[k]!==undefined)$(k).value=v[k]});
+const setVoice=(v,base={gravel:0})=>{v={...base,...v};KEYS.forEach(k=>{if(v[k]!==undefined)$(k).value=v[k]})};
 function listSaved(sel=''){
   const s=$('saved');s.replaceChildren(new Option('Current settings',''));
   for(const [label,set,p] of [['Yours',mine,'m:'],['Starters',PRESETS,'p:']]){
@@ -212,8 +214,12 @@ function chain(ac,dest,v){
   abs.curve=new Float32Array([1,0,1]);env.type='lowpass';env.frequency.value=18;vca.gain.value=0;hp.type='bandpass';hp.frequency.value=4200;hp.Q.value=.5;
   if(!noise){noise=new Float32Array(48000);for(let i=0;i<48000;i++)noise[i]=Math.random()*2-1}
   const nb=ac.createBuffer(1,48000,24000);nb.copyToChannel(noise,0);n.buffer=nb;n.loop=true;n.start();
-  inp.connect(lo).connect(hi).connect(out);inp.connect(abs).connect(env).connect(vca.gain);n.connect(hp).connect(vca).connect(amt).connect(out);out.connect(dest);
-  const set=v=>{lo.gain.value=v.warm*.6;hi.gain.value=-v.warm*.8;amt.gain.value=v.breath*.14};set(v);
+  // Gravel: uneven, slow wobble in loudness (irregular vocal folds) plus a little grit.
+  const rough=ac.createGain(),grit=ac.createWaveShaper(),wob=ac.createBiquadFilter(),depth=ac.createGain();
+  wob.type='bandpass';wob.frequency.value=45;wob.Q.value=.7;n.connect(wob).connect(depth).connect(rough.gain);
+  const curve=g=>{const k=1+g*.25,c=new Float32Array(1025);for(let i=0;i<1025;i++)c[i]=Math.tanh(k*(i/512-1))/k**.7;return c};
+  inp.connect(rough).connect(grit).connect(lo).connect(hi).connect(out);inp.connect(abs).connect(env).connect(vca.gain);n.connect(hp).connect(vca).connect(amt).connect(out);out.connect(dest);
+  const set=v=>{lo.gain.value=v.warm*.6;hi.gain.value=-v.warm*.8;amt.gain.value=v.breath*.14;const g=v.gravel||0;depth.gain.value=g*1.3;grit.curve=g?curve(g):null};set(v);
   return {inp,set};
 }
 let ac,fx,src;
@@ -292,7 +298,7 @@ $('page').onclick=e=>{const i=e.target.dataset?.i;if(i===undefined||state==='sav
 let timer;const keep=()=>{if(!store.set('text',$('text').value))say('This text is too long for the browser to remember. It will still read, but open the file again next time.')};
 $('text').oninput=()=>{cur={sec:0,i:0};store.set('pos',cur);clearTimeout(timer);timer=setTimeout(keep,500)};
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;halt();$('text').value=await f.text();cur={sec:0,i:0};store.set('pos',cur);readView(true);say('Opened '+f.name+'.');keep();e.target.value=''};
-KEYS.forEach(k=>{$(k).addEventListener('input',()=>fx?.set(voice()));$(k).addEventListener('change',()=>{if(!['warm','breath','gap'].includes(k))ver++;store.set('now',voice());listSaved()})});
+KEYS.forEach(k=>{$(k).addEventListener('input',()=>fx?.set(voice()));$(k).addEventListener('change',()=>{if(!['warm','breath','gravel','gap'].includes(k))ver++;store.set('now',voice());listSaved()})});
 $('saved').onchange=e=>{const k=e.target.value,v=(k[0]==='m'?mine:PRESETS)[k.slice(2)];if(!v)return;setVoice(v);ver++;fx?.set(voice());store.set('now',voice());$('del').disabled=k[0]!=='m'};
 $('save').onclick=()=>{const n=$('name').value.trim();if(!n){$('name').focus();return say('Give the voice a name first.')}mine={...mine,[n]:voice()};const ok=store.set('voices',mine);listSaved('m:'+n);$('name').value='';say(ok?`Saved "${n}".`:'This browser would not save the voice.')};
 $('del').onclick=()=>{const n=$('saved').value.slice(2);delete mine[n];store.set('voices',mine);listSaved();say(`Deleted "${n}".`)};
